@@ -1,6 +1,6 @@
 # Power Platform Learning Agent
 
-A personal, local-first learning assistant for Microsoft Power Platform. It combines Ollama, Open WebUI, structured learning plans, and specialist AI personas for Power Apps, Power Automate, and testing.
+A personal, local-first learning assistant for Microsoft Power Platform. It combines Ollama, Open WebUI, specialist prompt personas, and a small FastAPI service for orchestration and progress tracking.
 
 ## Features
 
@@ -8,15 +8,16 @@ A personal, local-first learning assistant for Microsoft Power Platform. It comb
 - Open WebUI chat interface
 - Power Apps learning and solution guidance
 - Power Automate flow planning and testing guidance
-- Weekly progress summaries
-- No required OpenAI API key
-- Personal data can remain on your machine
+- Specialist selection based on the request, with optional explicit agent selection
+- SQLite persistence for request progress
+- OpenAI-compatible chat endpoint for connecting Open WebUI to the orchestrator
+- No required OpenAI API key; personal data can remain on your machine
 
 ## Architecture
 
 ```text
-Open WebUI → Ollama → Specialist prompt personas
-                  └→ optional local tools and SQLite later
+Open WebUI → FastAPI orchestrator → specialist prompt → Ollama
+                         └→ SQLite progress store
 ```
 
 ## Quick Start
@@ -32,28 +33,37 @@ Open WebUI → Ollama → Specialist prompt personas
 ollama pull qwen2.5:7b
 ```
 
-For smaller hardware, use:
+For smaller hardware, use `phi4-mini` and set `OLLAMA_MODEL=phi4-mini` in `docker-compose.yml`.
+
+### 3. Start the API and Open WebUI
 
 ```bash
-ollama pull phi4-mini
+docker compose up --build -d
 ```
 
-### 3. Start Open WebUI
+Open <http://localhost:8080>. Open WebUI is configured to connect to the local Ollama service and the `power-platform-agent` API model. Detailed connection notes are in [`examples/open-webui-connection.md`](examples/open-webui-connection.md).
+
+### 4. Use the API
 
 ```bash
-ollama pull qwen2.5:7b
-docker run -d --name open-webui \
-  --network host \
-  -v open-webui:/app/backend/data \
-  -e OLLAMA_BASE_URL=http://127.0.0.1:11434 \
-  ghcr.io/open-webui/open-webui:main
+curl -X POST http://localhost:8000/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Create a beginner Power Apps learning plan"}'
 ```
 
-Open <http://localhost:8080> in your browser.
+Set `"agent"` to `learning-planner`, `power-apps-coach`, `power-automate-coach`, or `reviewer` to choose a specialist explicitly. The response includes a `request_id`; retrieve its latest state at `GET /api/progress/{request_id}`. Interactive API docs are available at <http://localhost:8000/docs>.
 
-### 4. Add agent personas
+### Run locally without Docker
 
-Open WebUI → Workspace → Models → Add Model, or create separate assistants with the prompts in `prompts/`.
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+Set `OLLAMA_BASE_URL` if Ollama is not available at `http://localhost:11434`. SQLite data defaults to `data/progress.sqlite3`.
 
 ## Recommended Initial Agents
 
@@ -63,21 +73,32 @@ Open WebUI → Workspace → Models → Add Model, or create separate assistants
 | Power Apps Coach | Suggest screens, data sources, formulas, and UX |
 | Power Automate Coach | Design triggers, actions, conditions, and tests |
 | Reviewer | Identify missing steps, risks, and unclear assumptions |
-| Progress Reporter | Summarize weekly progress and recommend next tasks |
 
 ## Repository Structure
 
 ```text
 .
-├── prompts/                  # Agent personas
-├── docs/                     # Setup and usage guides
-├── examples/                 # Learning plans and flow examples
-├── docker-compose.yml        # Optional local container setup
+├── app/                       # API, Ollama client, agents, orchestration, and progress store
+├── prompts/                   # Agent personas
+├── tests/                     # Basic API and orchestration tests
+├── docs/                      # Setup and usage guides
+├── examples/                  # Learning plans and integration examples
+├── Dockerfile
+├── docker-compose.yml
 └── README.md
+```
+
+## Tests
+
+```bash
+pip install -r requirements.txt
+pytest
 ```
 
 ## Security
 
+- This first API version is intended for local development and does not provide authentication or TLS. Do not expose port 8000 to untrusted networks.
+- The Open WebUI API key in Compose is a placeholder; the API does not validate it.
 - Do not share credentials or personal tenant data in prompts.
 - Redact real users, emails, and private identifiers.
 - Review generated flows before using them in a production environment.

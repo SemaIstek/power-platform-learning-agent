@@ -11,6 +11,28 @@ services:
       - open-webui:/app/backend/data
     environment:
       OLLAMA_BASE_URL: http://host.docker.internal:11434
+      # Register the API as an OpenAI-compatible connection in Open WebUI.
+      # The service name works because Compose places both containers on its default network.
+      OPENAI_API_BASE_URL: http://learning-api:8000/v1
+      OPENAI_API_KEY: local-only
+    depends_on:
+      - learning-api
+
+  learning-api:
+    build: .
+    container_name: learning-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: qwen2.5:7b
+      DATABASE_PATH: /app/data/progress.sqlite3
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - learning-progress:/app/data
 
 volumes:
   open-webui:
+  learning-progress:
