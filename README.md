@@ -1,2 +1,2 @@
 # power-platform-learning-agent
-Kişisel Power Platform öğrenme asistanı: Ollama ve Open WebUI ile yerel ajanlar.
+A personal Power Platform learning assistant powered by Ollama and Open WebUI, with local AI agents for learning plans, app design, and flow testing.
