@@ -1,7 +1,7 @@
 services:
   open-webui:
     image: ghcr.io/open-webui/open-webui:main
-    container_name: open-webui
+    container_name: open-webui-learning-agent
     restart: unless-stopped
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -26,7 +26,7 @@ services:
       - "8000:8000"
     environment:
       OLLAMA_BASE_URL: http://host.docker.internal:11434
-      OLLAMA_MODEL: qwen2.5:7b
+      OLLAMA_MODEL: llama3.2:1b
       DATABASE_PATH: /app/data/progress.sqlite3
     extra_hosts:
       - "host.docker.internal:host-gateway"

@@ -1,11 +1,12 @@
 # Power Platform Learning Agent
 
-A personal, local-first learning assistant for Microsoft Power Platform. It combines Ollama, Open WebUI, specialist prompt personas, and a small FastAPI service for orchestration and progress tracking.
+A personal, local-first learning assistant for Microsoft Power Platform. It combines Ollama, an optional Open WebUI, a lightweight native chat page, specialist prompt personas, and a FastAPI service for orchestration and progress tracking.
 
 ## Features
 
 - Local LLM inference with Ollama
-- Open WebUI chat interface
+- Lightweight native chat interface at `http://localhost:8000`
+- Optional Open WebUI chat interface
 - Power Apps learning and solution guidance
 - Power Automate flow planning and testing guidance
 - Specialist selection based on the request, with optional explicit agent selection
@@ -16,8 +17,19 @@ A personal, local-first learning assistant for Microsoft Power Platform. It comb
 ## Architecture
 
 ```text
-Open WebUI → FastAPI orchestrator → specialist prompt → Ollama
-                         └→ SQLite progress store
+Browser → Native FastAPI chat UI (/)
+                      ↓
+                 FastAPI orchestrator
+                      ↓
+              Specialist prompt persona
+                      ↓
+         Ollama on the Windows host
+                      ↓
+             llama3.2:1b response
+                      ↓
+                  SQLite progress
+
+Optional: Open WebUI (port 8080) → FastAPI OpenAI endpoint (/v1)
 ```
 
 ## Quick Start
@@ -30,18 +42,28 @@ Open WebUI → FastAPI orchestrator → specialist prompt → Ollama
 ### 2. Pull a model
 
 ```bash
-ollama pull qwen2.5:7b
+ollama pull llama3.2:1b
 ```
 
-For smaller hardware, use `phi4-mini` and set `OLLAMA_MODEL=phi4-mini` in `docker-compose.yml`.
+The included Compose file uses `llama3.2:1b` for lower memory use. You can use another installed model by changing `OLLAMA_MODEL` in `docker-compose.yml` and pulling it with `ollama pull <model-name>`.
 
-### 3. Start the API and Open WebUI
+### 3. Start the project
+
+The native chat UI and FastAPI service are sufficient for normal use:
 
 ```bash
-docker compose up --build -d
+docker compose up --build -d learning-api
 ```
 
-Open <http://localhost:8080>. Open WebUI is configured to connect to the local Ollama service and the `power-platform-agent` API model. Detailed connection notes are in [`examples/open-webui-connection.md`](examples/open-webui-connection.md).
+Open <http://localhost:8000>. The Swagger documentation is available at <http://localhost:8000/docs>.
+
+Open WebUI is optional. It requires more memory and can be started separately:
+
+```bash
+docker compose up --build -d open-webui
+```
+
+It is then available at <http://localhost:8080>. Detailed connection notes are in [`examples/open-webui-connection.md`](examples/open-webui-connection.md).
 
 ### 4. Use the API
 
@@ -107,3 +129,29 @@ pytest
 ## License
 
 MIT
+
+## Stop and restart
+
+Stop the project containers without deleting volumes:
+
+```bash
+docker compose stop
+```
+
+Start them again:
+
+```bash
+docker compose start
+```
+
+Remove project containers and the Compose network, while keeping named volumes:
+
+```bash
+docker compose down
+```
+
+Recreate and start the API and native chat UI later:
+
+```bash
+docker compose up --build -d learning-api
+```
